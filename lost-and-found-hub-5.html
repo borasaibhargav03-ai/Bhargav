@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lost &amp; Found Hub</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'DM Sans', sans-serif; }
+    .tab-active { background: #1e3a5f; color: white; }
+    .card-enter { animation: slideUp 0.3s ease forwards; }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    .notify-pulse { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+    body { box-sizing: border-box; }
+  </style>
+</head>
+<body class="h-full">
+  <div id="app" class="h-full w-full bg-slate-50 flex flex-col overflow-auto" style="min-height: 100vh;">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-[#1e3a5f] to-[#2d5a8e] text-white px-5 pt-10 pb-5 shrink-0">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-xl font-bold">Lost &amp; Found Hub</h1>
+          <p class="text-sm text-blue-200 mt-0.5">Reuniting people with their belongings</p>
+        </div>
+        <div class="flex gap-3">
+          <button onclick="showNotifications()" class="relative">
+            <i data-lucide="bell" class="w-5 h-5"></i>
+            <span id="notif-badge" class="hidden absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full notify-pulse"></span>
+          </button>
+          <button onclick="showAdminPanel()" class="bg-white/20 rounded-full p-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search -->
+      <div class="mt-4 relative">
+        <i data-lucide="search" class="absolute left-3 top-2.5 w-4 h-4 text-slate-400"></i>
+        <input id="search-input" type="text" placeholder="Search items..." class="w-full pl-9 pr-4 py-2 rounded-lg bg-white text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" oninput="renderItems()">
+      </div>
+
+      <!-- Category Filter -->
+      <div class="flex gap-2 mt-3 overflow-x-auto pb-1 text-xs">
+        <button onclick="setFilter('all')" class="filter-btn px-3 py-1 rounded-full bg-white text-slate-700 font-medium whitespace-nowrap">All</button>
+        <button onclick="setFilter('electronics')" class="filter-btn px-3 py-1 rounded-full bg-white/20 whitespace-nowrap">Electronics</button>
+        <button onclick="setFilter('documents')" class="filter-btn px-3 py-1 rounded-full bg-white/20 whitespace-nowrap">Documents</button>
+        <button onclick="setFilter('accessories')" class="filter-btn px-3 py-1 rounded-full bg-white/20 whitespace-nowrap">Accessories</button>
+        <button onclick="setFilter('clothing')" class="filter-btn px-3 py-1 rounded-full bg-white/20 whitespace-nowrap">Clothing</button>
+        <button onclick="setFilter('other')" class="filter-btn px-3 py-1 rounded-full bg-white/20 whitespace-nowrap">Other</button>
+      </div>
+    </header>
+
+    <!-- Tabs -->
+    <div class="flex bg-white border-b shrink-0">
+      <button onclick="switchTab('lost')" id="tab-lost" class="flex-1 py-3 text-sm font-medium text-center tab-active rounded-none">Lost Items</button>
+      <button onclick="switchTab('found')" id="tab-found" class="flex-1 py-3 text-sm font-medium text-center text-slate-500 rounded-none">Found Items</button>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-auto p-4 pb-24">
+      <div id="items-list" class="space-y-3"></div>
+      <div id="empty-state" class="hidden flex flex-col items-center justify-center py-16 text-slate-400">
+        <i data-lucide="package-open" class="w-16 h-16 mb-3"></i>
+        <p class="font-medium">No items yet</p>
+        <p class="text-sm mt-1">Tap + to report a lost or found item</p>
+      </div>
+    </main>
+
+    <!-- FAB -->
+    <button onclick="showReportForm()" class="fixed bottom-20 right-5 w-14 h-14 bg-[#1e3a5f] text-white rounded-full shadow-lg flex items-center justify-center hover:bg-[#2d5a8e] transition-colors z-40">
+      <i data-lucide="plus" class="w-6 h-6"></i>
+    </button>
+
+    <!-- Bottom Nav -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t flex z-30">
+      <button onclick="switchTab('lost'); switchTab(currentTab)" class="flex-1 py-3 flex flex-col items-center text-[#1e3a5f]">
+        <i data-lucide="home" class="w-5 h-5"></i>
+        <span class="text-[10px] mt-0.5">Home</span>
+      </button>
+      <button onclick="showMyItems()" class="flex-1 py-3 flex flex-col items-center text-slate-400">
+        <i data-lucide="list" class="w-5 h-5"></i>
+        <span class="text-[10px] mt-0.5">My Items</span>
+      </button>
+      <button onclick="showNotifications()" class="flex-1 py-3 flex flex-col items-center text-slate-400">
+        <i data-lucide="bell" class="w-5 h-5"></i>
+        <span class="text-[10px] mt-0.5">Alerts</span>
+      </button>
+      <button onclick="showProfile()" class="flex-1 py-3 flex flex-col items-center text-slate-400">
+        <i data-lucide="user" class="w-5 h-5"></i>
+        <span class="text-[10px] mt-0.5">Profile</span>
+      </button>
+    </nav>
+
+    <!-- Report Modal -->
+    <div id="report-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end">
+      <div class="bg-white w-full rounded-t-2xl max-h-[85%] overflow-auto p-5">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-bold text-slate-800">Report an Item</h2>
+          <button onclick="closeModal()" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form id="report-form" onsubmit="submitReport(event)">
+          <div class="flex gap-2 mb-4">
+            <button type="button" onclick="setReportType('lost')" id="btn-type-lost" class="flex-1 py-2 rounded-lg bg-red-100 text-red-700 font-medium text-sm border-2 border-red-400">Lost</button>
+            <button type="button" onclick="setReportType('found')" id="btn-type-found" class="flex-1 py-2 rounded-lg bg-slate-100 text-slate-500 font-medium text-sm border-2 border-transparent">Found</button>
+          </div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Item Name</label>
+          <input id="r-title" required class="w-full border rounded-lg px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-blue-300" placeholder="e.g. Black wallet">
+          <label class="block text-sm font-medium text-slate-700 mb-1">Category</label>
+          <select id="r-cat" required class="w-full border rounded-lg px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-blue-300">
+            <option value="">Select category</option>
+            <option value="electronics">Electronics</option>
+            <option value="documents">Documents</option>
+            <option value="accessories">Accessories</option>
+            <option value="clothing">Clothing</option>
+            <option value="other">Other</option>
+          </select>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Location</label>
+          <input id="r-loc" required class="w-full border rounded-lg px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-blue-300" placeholder="Where was it lost/found?">
+          <label class="block text-sm font-medium text-slate-700 mb-1">Date</label>
+          <input id="r-date" type="date" required class="w-full border rounded-lg px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-blue-300">
+          <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
+          <textarea id="r-desc" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-blue-300" placeholder="Describe the item..."></textarea>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Contact Info</label>
+          <input id="r-contact" required class="w-full border rounded-lg px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-blue-300" placeholder="Email or phone">
+          <label class="block text-sm font-medium text-slate-700 mb-1">Photo (optional)</label>
+          <div id="upload-area" onclick="document.getElementById('r-image').click()" class="border-2 border-dashed rounded-lg p-4 text-center cursor-pointer hover:border-blue-400 transition mb-4">
+            <i data-lucide="camera" class="w-8 h-8 mx-auto text-slate-300"></i>
+            <p class="text-xs text-slate-400 mt-1">Tap to upload photo</p>
+            <p id="file-name" class="text-xs text-blue-600 mt-1 hidden"></p>
+          </div>
+          <input type="file" id="r-image" accept="image/*" class="hidden" onchange="handleFileSelect(this)">
+          <button type="submit" id="submit-btn" class="w-full bg-[#1e3a5f] text-white py-3 rounded-lg font-medium hover:bg-[#2d5a8e] transition">Submit Report</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Notifications Panel -->
+    <div id="notif-panel" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end">
+      <div class="bg-white w-full rounded-t-2xl max-h-[70%] overflow-auto p-5">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-bold text-slate-800">Notifications</h2>
+          <button onclick="document.getElementById('notif-panel').classList.add('hidden')" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div id="notif-list" class="space-y-3">
+          <div class="flex gap-3 p-3 bg-blue-50 rounded-lg">
+            <i data-lucide="info" class="w-5 h-5 text-blue-500 shrink-0 mt-0.5"></i>
+            <div>
+              <p class="text-sm font-medium text-slate-700">Welcome to Lost &amp; Found Hub!</p>
+              <p class="text-xs text-slate-500 mt-0.5">Report lost or found items and help reunite people with their belongings.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Admin Panel -->
+    <div id="admin-panel" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end">
+      <div class="bg-white w-full rounded-t-2xl max-h-[80%] overflow-auto p-5">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-bold text-slate-800">Admin Verification</h2>
+          <button onclick="document.getElementById('admin-panel').classList.add('hidden')" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <p class="text-sm text-slate-500 mb-3">Review and verify reported items</p>
+        <div id="admin-list" class="space-y-3"></div>
+      </div>
+    </div>
+
+    <!-- My Items Panel -->
+    <div id="my-items-panel" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end">
+      <div class="bg-white w-full rounded-t-2xl max-h-[80%] overflow-auto p-5">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-bold text-slate-800">My Items</h2>
+          <button onclick="document.getElementById('my-items-panel').classList.add('hidden')" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div id="my-items-list" class="space-y-3"></div>
+      </div>
+    </div>
+
+    <!-- Profile Panel -->
+    <div id="profile-panel" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end">
+      <div class="bg-white w-full rounded-t-2xl max-h-[60%] overflow-auto p-5">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-bold text-slate-800">Profile</h2>
+          <button onclick="document.getElementById('profile-panel').classList.add('hidden')" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="flex flex-col items-center py-6">
+          <div class="w-16 h-16 rounded-full bg-[#1e3a5f] flex items-center justify-center mb-3">
+            <i data-lucide="user" class="w-8 h-8 text-white"></i>
+          </div>
+          <p class="font-semibold text-slate-800">Guest User</p>
+          <p class="text-sm text-slate-500 mt-1">Manage your reported items</p>
+        </div>
+        <div class="border-t pt-4 space-y-3">
+          <button class="w-full text-left flex items-center gap-3 p-3 rounded-lg hover:bg-slate-50">
+            <i data-lucide="list" class="w-5 h-5 text-slate-400"></i>
+            <span class="text-sm text-slate-700">My Reports</span>
+          </button>
+          <button class="w-full text-left flex items-center gap-3 p-3 rounded-lg hover:bg-slate-50">
+            <i data-lucide="settings" class="w-5 h-5 text-slate-400"></i>
+            <span class="text-sm text-slate-700">Settings</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-4 py-2 rounded-lg text-sm z-[60] shadow-lg"></div>
+  </div>
+
+  <script>
+    // ── State ──────────────────────────────────────────────────────────────────
+    let allItems = JSON.parse(localStorage.getItem('laf_items') || '[]');
+    let currentTab = 'lost';
+    let currentFilter = 'all';
+    let reportType = 'lost';
+    let nextId = parseInt(localStorage.getItem('laf_next_id') || '1');
+
+    function saveItems() {
+      localStorage.setItem('laf_items', JSON.stringify(allItems));
+      localStorage.setItem('laf_next_id', String(nextId));
+    }
+
+    // ── Render ─────────────────────────────────────────────────────────────────
+    function renderItems() {
+      const list = document.getElementById('items-list');
+      const empty = document.getElementById('empty-state');
+      const search = document.getElementById('search-input').value.toLowerCase();
+
+      let filtered = allItems.filter(i => i.type === currentTab);
+      if (currentFilter !== 'all') filtered = filtered.filter(i => i.category === currentFilter);
+      if (search) filtered = filtered.filter(i =>
+        i.title.toLowerCase().includes(search) ||
+        (i.description || '').toLowerCase().includes(search) ||
+        i.location.toLowerCase().includes(search)
+      );
+
+      if (filtered.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+      empty.classList.add('hidden');
+      list.innerHTML = filtered.map(item => {
+        const statusColor = item.status === 'verified'
+          ? 'bg-green-100 text-green-700'
+          : item.status === 'resolved'
+            ? 'bg-blue-100 text-blue-700'
+            : 'bg-yellow-100 text-yellow-700';
+        const typeIcon = item.type === 'lost' ? 'alert-circle' : 'check-circle';
+        const typeColor = item.type === 'lost' ? 'text-red-500' : 'text-green-500';
+        return `
+          <div class="bg-white rounded-xl p-4 shadow-sm border card-enter" data-id="${item.id}">
+            <div class="flex justify-between items-start">
+              <div class="flex gap-3">
+                <div class="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
+                  <i data-lucide="${typeIcon}" class="w-5 h-5 ${typeColor}"></i>
+                </div>
+                <div>
+                  <h3 class="font-semibold text-slate-800 text-sm">${escHtml(item.title)}</h3>
+                  <p class="text-xs text-slate-500 mt-0.5"><i data-lucide="map-pin" class="w-3 h-3 inline"></i> ${escHtml(item.location)}</p>
+                  <p class="text-xs text-slate-400 mt-0.5">${escHtml(item.date)}</p>
+                </div>
+              </div>
+              <span class="text-[10px] px-2 py-0.5 rounded-full font-medium ${statusColor}">${item.status}</span>
+            </div>
+            ${item.description ? `<p class="text-xs text-slate-500 mt-2 line-clamp-2">${escHtml(item.description)}</p>` : ''}
+            <div class="flex justify-between items-center mt-3 pt-2 border-t">
+              <span class="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">${item.category}</span>
+              <button onclick="showToast('Contact: ${escAttr(item.contact)}')" class="text-xs text-blue-600 font-medium">Contact</button>
+            </div>
+          </div>`;
+      }).join('');
+      lucide.createIcons();
+
+      // Update notification badge for pending items
+      const hasPending = allItems.some(i => i.status === 'pending');
+      document.getElementById('notif-badge').classList.toggle('hidden', !hasPending);
+    }
+
+    // ── Tab & Filter ───────────────────────────────────────────────────────────
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById('tab-lost').className =
+        `flex-1 py-3 text-sm font-medium text-center rounded-none ${tab === 'lost' ? 'tab-active' : 'text-slate-500'}`;
+      document.getElementById('tab-found').className =
+        `flex-1 py-3 text-sm font-medium text-center rounded-none ${tab === 'found' ? 'tab-active' : 'text-slate-500'}`;
+      renderItems();
+    }
+
+    function setFilter(f) {
+      currentFilter = f;
+      const filters = ['all','electronics','documents','accessories','clothing','other'];
+      document.querySelectorAll('.filter-btn').forEach((btn, i) => {
+        btn.className = `filter-btn px-3 py-1 rounded-full whitespace-nowrap ${
+          filters[i] === f ? 'bg-white text-slate-700 font-medium' : 'bg-white/20'
+        }`;
+      });
+      renderItems();
+    }
+
+    // ── Report Form ────────────────────────────────────────────────────────────
+    function showReportForm() {
+      document.getElementById('report-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeModal() {
+      document.getElementById('report-modal').classList.add('hidden');
+    }
+
+    function setReportType(type) {
+      reportType = type;
+      document.getElementById('btn-type-lost').className =
+        `flex-1 py-2 rounded-lg font-medium text-sm border-2 ${type === 'lost' ? 'bg-red-100 text-red-700 border-red-400' : 'bg-slate-100 text-slate-500 border-transparent'}`;
+      document.getElementById('btn-type-found').className =
+        `flex-1 py-2 rounded-lg font-medium text-sm border-2 ${type === 'found' ? 'bg-green-100 text-green-700 border-green-400' : 'bg-slate-100 text-slate-500 border-transparent'}`;
+    }
+
+    function handleFileSelect(input) {
+      const fn = document.getElementById('file-name');
+      if (input.files.length) { fn.textContent = input.files[0].name; fn.classList.remove('hidden'); }
+    }
+
+    function submitReport(e) {
+      e.preventDefault();
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true; btn.textContent = 'Submitting...';
+
+      const item = {
+        id: nextId++,
+        type: reportType,
+        title: document.getElementById('r-title').value,
+        category: document.getElementById('r-cat').value,
+        location: document.getElementById('r-loc').value,
+        date: document.getElementById('r-date').value,
+        description: document.getElementById('r-desc').value,
+        contact: document.getElementById('r-contact').value,
+        status: 'pending',
+        created_at: new Date().toISOString()
+      };
+
+      allItems.unshift(item);
+      saveItems();
+
+      btn.disabled = false; btn.textContent = 'Submit Report';
+      showToast('Item reported successfully!');
+      closeModal();
+      document.getElementById('report-form').reset();
+      document.getElementById('file-name').classList.add('hidden');
+      setReportType('lost');
+      switchTab(item.type);
+    }
+
+    // ── Notifications ──────────────────────────────────────────────────────────
+    function showNotifications() {
+      // Add dynamic notifications for pending items
+      const notifList = document.getElementById('notif-list');
+      const pending = allItems.filter(i => i.status === 'pending');
+      let html = `<div class="flex gap-3 p-3 bg-blue-50 rounded-lg">
+        <i data-lucide="info" class="w-5 h-5 text-blue-500 shrink-0 mt-0.5"></i>
+        <div>
+          <p class="text-sm font-medium text-slate-700">Welcome to Lost &amp; Found Hub!</p>
+          <p class="text-xs text-slate-500 mt-0.5">Report lost or found items and help reunite people with their belongings.</p>
+        </div>
+      </div>`;
+      if (pending.length) {
+        html += pending.map(i => `
+          <div class="flex gap-3 p-3 bg-yellow-50 rounded-lg">
+            <i data-lucide="clock" class="w-5 h-5 text-yellow-500 shrink-0 mt-0.5"></i>
+            <div>
+              <p class="text-sm font-medium text-slate-700">"${escHtml(i.title)}" pending review</p>
+              <p class="text-xs text-slate-500 mt-0.5">${i.type === 'lost' ? 'Lost' : 'Found'} at ${escHtml(i.location)}</p>
+            </div>
+          </div>`).join('');
+      }
+      notifList.innerHTML = html;
+      document.getElementById('notif-panel').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    // ── Admin Panel ────────────────────────────────────────────────────────────
+    function showAdminPanel() {
+      renderAdmin();
+      document.getElementById('admin-panel').classList.remove('hidden');
+    }
+
+    function renderAdmin() {
+      const list = document.getElementById('admin-list');
+      const pending = allItems.filter(i => i.status === 'pending');
+      if (!pending.length) {
+        list.innerHTML = '<p class="text-sm text-slate-400 text-center py-8">No items pending verification</p>';
+        return;
+      }
+      list.innerHTML = pending.map(item => `
+        <div class="border rounded-lg p-3">
+          <div class="flex justify-between items-center">
+            <div>
+              <p class="font-medium text-sm text-slate-800">${escHtml(item.title)}</p>
+              <p class="text-xs text-slate-500">${item.type === 'lost' ? 'Lost' : 'Found'} · ${escHtml(item.location)} · ${escHtml(item.date)}</p>
+            </div>
+            <span class="text-[10px] bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full">pending</span>
+          </div>
+          ${item.description ? `<p class="text-xs text-slate-500 mt-2">${escHtml(item.description)}</p>` : ''}
+          <div class="flex gap-2 mt-3">
+            <button onclick="updateStatus(${item.id}, 'verified')" class="flex-1 py-1.5 bg-green-100 text-green-700 rounded-lg text-xs font-medium">Verify</button>
+            <button onclick="updateStatus(${item.id}, 'resolved')" class="flex-1 py-1.5 bg-blue-100 text-blue-700 rounded-lg text-xs font-medium">Resolve</button>
+            <button onclick="deleteItem(${item.id})" class="flex-1 py-1.5 bg-red-100 text-red-700 rounded-lg text-xs font-medium">Delete</button>
+          </div>
+        </div>`).join('');
+      lucide.createIcons();
+    }
+
+    function updateStatus(id, status) {
+      const item = allItems.find(i => i.id === id);
+      if (item) { item.status = status; saveItems(); renderAdmin(); renderItems(); showToast(`Item marked as ${status}`); }
+    }
+
+    function deleteItem(id) {
+      allItems = allItems.filter(i => i.id !== id);
+      saveItems(); renderAdmin(); renderItems(); showToast('Item removed');
+    }
+
+    // ── My Items ───────────────────────────────────────────────────────────────
+    function showMyItems() {
+      const list = document.getElementById('my-items-list');
+      if (!allItems.length) {
+        list.innerHTML = '<p class="text-sm text-slate-400 text-center py-8">You have no reported items yet</p>';
+      } else {
+        list.innerHTML = allItems.map(item => {
+          const statusColor = item.status === 'verified' ? 'bg-green-100 text-green-700'
+            : item.status === 'resolved' ? 'bg-blue-100 text-blue-700' : 'bg-yellow-100 text-yellow-700';
+          return `
+            <div class="border rounded-lg p-3 flex justify-between items-center">
+              <div>
+                <p class="font-medium text-sm text-slate-800">${escHtml(item.title)}</p>
+                <p class="text-xs text-slate-500">${item.type === 'lost' ? 'Lost' : 'Found'} · ${escHtml(item.location)}</p>
+              </div>
+              <span class="text-[10px] px-2 py-0.5 rounded-full font-medium ${statusColor}">${item.status}</span>
+            </div>`;
+        }).join('');
+      }
+      document.getElementById('my-items-panel').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    // ── Profile ────────────────────────────────────────────────────────────────
+    function showProfile() {
+      document.getElementById('profile-panel').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    // ── Toast ──────────────────────────────────────────────────────────────────
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2500);
+    }
+
+    // ── Helpers ────────────────────────────────────────────────────────────────
+    function escHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function escAttr(s) {
+      return String(s).replace(/'/g,"\\'");
+    }
+
+    // ── Init ───────────────────────────────────────────────────────────────────
+    renderItems();
+    lucide.createIcons();
+  </script>
+</body>
+</html>
